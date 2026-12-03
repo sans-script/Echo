@@ -12,6 +12,8 @@
   try { localStorage.clear(); } catch (e) {}
   const click = sel => { const el = document.querySelector(sel); if (el) el.click(); };
   window.addEventListener("load", () => {
+    // Stills: no slide-ins, so the panel is fully open when the screenshot is taken.
+    document.head.insertAdjacentHTML("beforeend", "<style>*,*::before,*::after{transition:none!important}</style>");
     post(DEMO_SNAP);
     const [view, arg] = (new URLSearchParams(location.search).get("view") || "").split(":");
     setTimeout(() => {

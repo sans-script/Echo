@@ -1,4 +1,4 @@
-﻿# Screenshots of the demo site into docs/img, at 2x for crisp text. Rebuilds the demo first so its times are fresh.
+﻿# Screenshots of the demo site into docs/img, at the monitor's resolution and scaling. Rebuilds the demo first so its times are fresh.
 python "$PSScriptRoot\make_demo.py"
 $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
 $site = "file:///" + ((Resolve-Path "$PSScriptRoot\site\index.html").Path -replace '\\', '/')
