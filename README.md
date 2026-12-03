@@ -4,8 +4,6 @@ Echo is a local Windows dashboard for monitoring Codex, Antigravity and Claude C
 
 Echo turns the increasingly artisanal task of checking which coding account still has quota into a local dashboard. It centralizes account visibility; it does not centralize or bypass provider limits. Subscription arithmetic remains between you and your providers.
 
-![Echo overview: every agent's status and quota windows](docs/img/overview.png)
-
 ## Capabilities
 
 - Aggregate agent status, recent activity, process usage and reported quota windows.
@@ -15,17 +13,108 @@ Echo turns the increasingly artisanal task of checking which coding account stil
 - Browse, rename, archive and delete supported conversation records. Antigravity's database is not modified; its conversations can only be hidden in Echo.
 - Optionally use ElevenLabs for speech playback and transcription.
 
-## Screenshots
+## Interface
 
-The screenshots use a demo build with invented agents, accounts and messages (`docs/demo/shoot.ps1` takes them again).
+The screenshots below come from a demo build with invented agents, accounts and messages. `docs/demo/shoot.ps1` rebuilds the demo and captures them again.
 
-| Agent chat | Usage |
-|---|---|
-| ![An agent's chat, with its work folded behind "Worked for"](docs/img/agent.png) | ![An agent's quota windows and reset times](docs/img/usage.png) |
-| **Group chat** | **Chats** |
-| ![Agents planning a task together in the group chat](docs/img/group.png) | ![The list of recorded conversations](docs/img/chats.png) |
+### Dashboard
 
-![Settings](docs/img/settings.png)
+![Dashboard with status filters, summary metrics and one card per agent](docs/img/overview.png)
+
+The dashboard renders the latest collector snapshot. `snapshot.py` prints one JSON snapshot every 3 seconds; Antigravity quota is refreshed separately every `agyQuotaEvery` seconds (300 by default). The footer names the runtime that reads each provider, for example `Ubuntu: Codex, Antigravity · Windows: Claude Code`.
+
+- **Header:** provider filters, status counters, the group chat, the conversation browser, the collector state (**Live**), usage notifications and settings.
+- **Summary cards:** open agents, the highest reported usage, the next quota reset, and the combined CPU and RAM of the agents' processes.
+- **Agent cards:** one per configured agent, grouped by provider with its lead. Each card shows one ring per reported quota window, the account email (can be hidden in Settings), last activity, session count, and context use or process load.
+- **Warning banner:** lists every quota window at or above the warning threshold (80% by default).
+
+Agent status is derived from the snapshot:
+
+| Status | Condition |
+| --- | --- |
+| Working | A provider process is running and the current turn is active. Codex: a `task_started` event without `task_complete`. Claude Code: the transcript changed in the last 15 seconds. Antigravity: the conversation is marked running. |
+| Open | A provider process is running, but no turn is active. |
+| Idle | No provider process was found. |
+| Error | The collector could not read that agent. |
+
+Ring colours follow the used share: green below 80%, amber from 80%, red from 95%.
+
+### Agent conversation
+
+![An agent's conversation, with the turn's work folded behind "Worked for 1m 48s"](docs/img/agent.png)
+
+Selecting a card opens the agent's panel on its **Activity** tab, which renders the session recorded by the provider CLI: Codex rollout files, Claude Code JSONL transcripts, or Antigravity transcripts and conversation summaries.
+
+- **Turns:** each prompt starts a turn. When a turn ends, its commands, file edits and tool calls fold behind **Worked for** with the turn's duration, and only the final answer stays visible. The turn that is running stays expanded.
+- **Commands:** each command row expands into a shell block with the command and its captured output.
+- **Delivery ticks** on prompts sent from Echo:
+
+  | Mark | Meaning |
+  | --- | --- |
+  | Clock | Not yet handed to the helper |
+  | ✓ | Accepted by `send.py` |
+  | ✓✓ | Recorded in the agent's session |
+  | ✓✓ (white) | The agent recorded activity after the prompt |
+
+- **Composer:** sends a prompt through `send.py`, which invokes the provider CLI under its existing sign-in. Options: new or current session, access mode, working folder, model, and reasoning effort where the CLI supports it. Echo passes these to the CLI as flags; it does not run the model itself.
+
+The **Details** tab lists the account, agent home, working folder, session, model, plan, token counts, process IDs, CPU and RAM, and last activity.
+
+### Usage
+
+![The Usage tab listing each quota window with its reset time](docs/img/usage.png)
+
+The **Usage** tab lists every quota window the provider reports. Each row shows the used share, the reset time (relative and absolute), and when the figure was read. The note under the list names the source:
+
+| Provider | Source | Freshness |
+| --- | --- | --- |
+| Codex | Rate-limit data recorded in the newest session file | As of the account's last turn |
+| Claude Code | The CLI's authenticated usage endpoint | Each collector refresh |
+| Antigravity | `agy /usage`, which runs no model and spends no quota | Every `agyQuotaEvery` seconds |
+
+### Group chat
+
+![Two leads planning a task in the group chat and handing it to a third agent](docs/img/group.png)
+
+The group chat sends one message to several agents. Its log is an Echo-owned JSONL file in `chat/rooms/<id>.jsonl`; provider homes are not written.
+
+- **Routing:** a message goes to each agent it `@mentions`, or to the leads if it mentions none. Each agent's prompt includes a short team table (role, usage, busy state) and only the room messages since that agent last spoke, with long replies truncated.
+- **Hand-offs:** a reply line of the form `@Name: brief` is a hand-off. In **Full Access** eligible hand-offs are sent automatically; in other access modes each one waits for **Send** or **Skip**.
+- **Guards:** a turn limit per task (12 by default, set in **Settings > Group Chat**) and a ping-pong guard that holds a hand-off straight back to the agent that sent it. Agents at 90% usage or more are marked **At limit** and are not sent to.
+- **Delivery ticks:** one tick when the message is in the room, two while an addressed agent works on it, and white when every addressed agent has replied.
+
+### Conversation browser
+
+![The conversation browser filtered to one agent](docs/img/chats.png)
+
+**Chats** lists recorded sessions for every agent and every group chat, read by `convs.py`. You can search by title, filter by provider, and switch to archived conversations. Opening one shows it in the agent panel, and the next prompt continues that session.
+
+- **Rename and archive** are Echo metadata stored in the WebView profile. They do not modify provider data.
+- **Delete** depends on the provider:
+
+  | Provider | Delete behaviour |
+  | --- | --- |
+  | Codex | `codex delete --force <id>`, which also removes the session from Codex's index. If the command fails, Echo removes the rollout file. |
+  | Claude Code | Removes the session's JSONL transcript and its companion folder. |
+  | Antigravity | Hides the conversation in Echo only. Antigravity's database is never modified. |
+
+  A session whose file changed in the last 15 seconds is treated as in use and is not deleted.
+
+### Settings
+
+![Settings page with appearance, privacy, chat and voice options](docs/img/settings.png)
+
+Settings are stored per Windows user.
+
+| Section | Options |
+| --- | --- |
+| Appearance | Theme (system, light or dark); show quota as used or remaining |
+| Privacy | Show or hide account emails |
+| Chat | Send with Enter; show or hide tool activity |
+| Voice | ElevenLabs key (encrypted with DPAPI), default and per-agent voices, voice model, spoken summaries, reading replies aloud |
+| Group Chat | Read replies aloud, spoken recap, turn limit |
+| Alerts | Usage warning threshold: 80%, 95% or off |
+| Installation | Python command (native or `wsl.exe`) and script folder |
 
 ## Architecture
 
