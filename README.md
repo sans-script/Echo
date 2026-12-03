@@ -4,6 +4,8 @@ Echo is a local Windows dashboard for monitoring Codex, Antigravity and Claude C
 
 Echo turns the increasingly artisanal task of checking which coding account still has quota into a local dashboard. It centralizes account visibility; it does not centralize or bypass provider limits. Subscription arithmetic remains between you and your providers.
 
+![Echo overview: every agent's status and quota windows](docs/img/overview.png)
+
 ## Capabilities
 
 - Aggregate agent status, recent activity, process usage and reported quota windows.
@@ -12,6 +14,18 @@ Echo turns the increasingly artisanal task of checking which coding account stil
 - Coordinate agents through mentions and optional hand-offs, with turn limits and a ping-pong guard.
 - Browse, rename, archive and delete supported conversation records. Antigravity's database is not modified; its conversations can only be hidden in Echo.
 - Optionally use ElevenLabs for speech playback and transcription.
+
+## Screenshots
+
+The screenshots use a demo build with invented agents, accounts and messages (`docs/demo/shoot.ps1` takes them again).
+
+| Agent chat | Usage |
+|---|---|
+| ![An agent's chat, with its work folded behind "Worked for"](docs/img/agent.png) | ![An agent's quota windows and reset times](docs/img/usage.png) |
+| **Group chat** | **Chats** |
+| ![Agents planning a task together in the group chat](docs/img/group.png) | ![The list of recorded conversations](docs/img/chats.png) |
+
+![Settings](docs/img/settings.png)
 
 ## Architecture
 
